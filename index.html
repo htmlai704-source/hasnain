@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>mera keyboard</title>
+
+<style>
+body{
+    margin:0;
+    font-family:Arial;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    height:100vh;
+    transition:0.4s;
+}
+
+body.light{
+    background:linear-gradient(45deg,#ff9a9e,#fad0c4,#fbc2eb,#a6c1ee);
+}
+body.dark{
+    background:#0f0f0f;
+}
+
+h1{
+    color:white;
+    text-shadow:2px 2px 5px black;
+}
+
+.stats{
+    color:white;
+    font-size:18px;
+    margin:5px;
+}
+
+button{
+    padding:8px 18px;
+    margin:5px;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+    font-weight:bold;
+}
+
+.keyboard{
+    display:grid;
+    grid-template-columns:repeat(10,60px);
+    gap:10px;
+    margin-top:20px;
+}
+
+.key{
+    height:60px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:16px;
+    font-weight:bold;
+    color:white;
+    border-radius:12px;
+    cursor:pointer;
+    position:relative;
+    user-select:none;
+    transition:0.2s;
+}
+
+.key.space{ grid-column: span 4; }
+.key.enter{ grid-column: span 2; }
+
+/* RGB Glow */
+.key::before{
+    content:"";
+    position:absolute;
+    inset:-4px;
+    border-radius:15px;
+    background:linear-gradient(45deg,red,orange,yellow,green,blue,indigo,violet,red);
+    background-size:400%;
+    filter:blur(8px);
+    z-index:-1;
+    animation:rgb 6s linear infinite;
+    opacity:0.8;
+}
+
+@keyframes rgb{
+    0%{background-position:0%}
+    100%{background-position:400%}
+}
+
+.wave{
+    animation:wave 0.4s ease;
+}
+
+@keyframes wave{
+    0%{transform:translateY(0);}
+    50%{transform:translateY(-8px);}
+    100%{transform:translateY(0);}
+}
+
+.black{
+    background:black !important;
+}
+
+@media(max-width:700px){
+    .keyboard{
+        grid-template-columns:repeat(6,50px);
+    }
+    .key{
+        height:50px;
+        font-size:14px;
+    }
+}
+</style>
+</head>
+
+<body class="light">
+
+<h1>🎮 Ultimate RGB Reaction Keyboard</h1>
+
+<div class="stats">
+Score: <span id="score">0</span> |
+Lives: <span id="lives">❤️❤️❤️</span> |
+Time: <span id="time">30</span>s
+</div>
+
+<div>
+    <button onclick="startGame()">Start Game</button>
+    <button onclick="toggleMode()">Toggle Dark Mode</button>
+</div>
+
+<div class="keyboard" id="keyboard"></div>
+
+<audio id="clickSound">
+  <source src="https://www.soundjay.com/mechanical/sounds/keyboard-1.mp3">
+</audio>
+
+<script>
+let keyboard=document.getElementById("keyboard");
+let clickSound=document.getElementById("clickSound");
+
+let keys=[
+"1","2","3","4","5","6","7","8","9","0",
+"Q","W","E","R","T","Y","U","I","O","P",
+"A","S","D","F","G","H","J","K","L",
+"Z","X","C","V","B","N","M",
+"SPACE","ENTER"
+];
+
+let score=0;
+let lives=3;
+let timeLeft=30;
+let currentBlack=null;
+let spawnInterval;
+let timerInterval;
+
+let spawnSpeed=1500;     
+let reactionTime=2500;   // ⏳ LONGER PRESS TIME
+
+let gameRunning=false;
+
+function randomColor(){
+    return "hsl(" + Math.floor(Math.random()*360) + ",80%,50%)";
+}
+
+function updateUI(){
+    document.getElementById("score").innerText=score;
+    document.getElementById("lives").innerText="❤️".repeat(lives);
+    document.getElementById("time").innerText=timeLeft;
+}
+
+function createKey(label){
+    let div=document.createElement("div");
+    div.className="key";
+    div.innerText=label;
+    div.style.background=randomColor();
+
+    if(label==="SPACE") div.classList.add("space");
+    if(label==="ENTER") div.classList.add("enter");
+
+    div.addEventListener("click", ()=>handlePress(div,label));
+    div.addEventListener("touchstart", ()=>handlePress(div,label));
+
+    keyboard.appendChild(div);
+}
+
+function handlePress(div,label){
+    if(!gameRunning) return;
+
+    clickSound.currentTime=0;
+    clickSound.play();
+
+    if(div===currentBlack){
+        clearTimeout(currentBlack.timeoutRef);
+        div.classList.remove("black");
+        div.style.background=randomColor();
+        div.classList.add("wave");
+        setTimeout(()=>div.classList.remove("wave"),400);
+
+        currentBlack=null;
+        score++;
+        timeLeft+=2;
+    } else {
+        lives--;
+    }
+
+    updateUI();
+    checkGameOver();
+}
+
+function spawnBlackKey(){
+    if(!gameRunning) return;
+    if(currentBlack) return;
+
+    let all=document.querySelectorAll(".key");
+    let randomKey=all[Math.floor(Math.random()*all.length)];
+
+    currentBlack=randomKey;
+    randomKey.classList.add("black");
+
+    randomKey.timeoutRef=setTimeout(()=>{
+        if(currentBlack){
+            currentBlack.classList.remove("black");
+            currentBlack=null;
+            lives--;
+            updateUI();
+            checkGameOver();
+        }
+    }, reactionTime);
+}
+
+function startGame(){
+    score=0;
+    lives=3;
+    timeLeft=30;
+    gameRunning=true;
+    updateUI();
+
+    clearInterval(spawnInterval);
+    clearInterval(timerInterval);
+
+    spawnInterval=setInterval(spawnBlackKey, spawnSpeed);
+
+    timerInterval=setInterval(()=>{
+        timeLeft--;
+        updateUI();
+        checkGameOver();
+    },1000);
+}
+
+function checkGameOver(){
+    if(lives<=0 || timeLeft<=0){
+        alert("🎮 Game Over! Score: "+score);
+        gameRunning=false;
+        clearInterval(spawnInterval);
+        clearInterval(timerInterval);
+    }
+}
+
+function toggleMode(){
+    document.body.classList.toggle("dark");
+    document.body.classList.toggle("light");
+}
+
+keys.forEach(k=>createKey(k));
+
+document.addEventListener("keydown", function(event){
+    let key=event.key.toUpperCase();
+    if(key===" ") key="SPACE";
+    if(key==="ENTER") key="ENTER";
+
+    let all=document.querySelectorAll(".key");
+    all.forEach(div=>{
+        if(div.innerText===key){
+            handlePress(div,key);
+        }
+    });
+});
+</script>
+
+</body>
+</html>
